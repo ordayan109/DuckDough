@@ -17,8 +17,8 @@ android {
         applicationId = "com.norman.duckdough"
         minSdk = 26
         targetSdk = 35
-        versionCode = providers.gradleProperty("duckdoughVersionCode").orNull?.toInt() ?: 2
-        versionName = providers.gradleProperty("duckdoughVersionName").orNull ?: "0.2.0"
+        versionCode = providers.gradleProperty("duckdoughVersionCode").orNull?.toInt() ?: 3
+        versionName = providers.gradleProperty("duckdoughVersionName").orNull ?: "0.2.1"
         require(versionCode!! > 0) { "versionCode must be positive" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
