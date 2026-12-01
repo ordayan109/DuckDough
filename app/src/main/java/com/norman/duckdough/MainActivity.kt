@@ -99,8 +99,9 @@ private fun DuckDoughApp() {
         val flour = preferences.getString("flour", null)?.toDoubleOrNull()
         val count = preferences.getInt("pizzas", 4)
         mutableStateOf(runCatching { if (diameterMode) WebsiteSizing.forDiameter(recipe, count, diameterCm, thickness)
-            else DoughBatch(recipe, flour ?: (1000.0 / recipe.massFactor), count) }
-            .getOrElse { DoughMath.forPizzas(recipe, 4, 250.0) })
+            else if (flour != null) DoughBatch(recipe, flour, count)
+            else AppRecipes.defaultBatch(recipe, count) }
+            .getOrElse { AppRecipes.defaultBatch(recipe) })
     }
     var activeField by rememberSaveable { mutableStateOf<String?>(null) }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -157,6 +158,7 @@ private fun DuckDoughApp() {
     fun recipeText(): String = buildString {
         appendLine("DuckDough — המתכון שלך")
         appendLine(batch.recipe.name)
+        if (batch.recipe.id == AppRecipes.primary.id) appendLine(AppRecipes.REGULAR_RISE_NOTE)
         if (diameterMode) appendLine("קוטר ${displayNumber(diameterCm)} ס״מ · בצק ${thickness.label}")
         appendLine("${batch.pizzas} כדורים × ${displayNumber(batch.ballGrams)} גרם")
         appendLine()
@@ -200,7 +202,7 @@ private fun DuckDoughApp() {
                 }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text("מתכננים את הבצק", Modifier.weight(1f), fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { diameterMode=false; applyBatch(DoughMath.forPizzas(batch.recipe, 4, 250.0)) }, modifier = Modifier.testTag("reset")) { Text("איפוס", fontSize = 13.sp) }
+                    TextButton(onClick = { diameterMode=false; applyBatch(AppRecipes.defaultBatch(batch.recipe)) }, modifier = Modifier.testTag("reset")) { Text("איפוס", fontSize = 13.sp) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = !diameterMode, onClick = { diameterMode=false; applyBatch(DoughMath.forPizzas(batch.recipe, batch.pizzas, batch.ballGrams)) },
@@ -223,7 +225,7 @@ private fun DuckDoughApp() {
                                     label={Text(choice.label)},modifier=Modifier.testTag("thickness_${choice.name.lowercase()}"))
                             }
                         }
-                        Text("קוטר ועובי נותנים הערכת משקל. הכמויות מחושבות לפי מתכון Dough Guy.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
+                        Text("קוטר ועובי נותנים הערכת משקל. הכמויות מחושבות לפי המתכון שנבחר.",color=Muted,fontSize=11.sp,lineHeight=16.sp)
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -268,7 +270,7 @@ private fun DuckDoughApp() {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Box(Modifier.width(87.dp).heightIn(min = 44.dp).background(Cream, RoundedCornerShape(9.dp))
                                     .border(1.dp, if (activeField == ingredient.id && error != null) Tomato else Line, RoundedCornerShape(9.dp))) {
-                                    QuantityInput(ingredient.id, value(ingredient.id), { change(ingredient.id, it) }, { focused(ingredient.id, it) }, Modifier.fillMaxWidth())
+                                    QuantityInput(ingredient.id, value(ingredient.id), { change(ingredient.id, it) }, { focused(ingredient.id, it) }, Modifier.fillMaxWidth(), ingredientName = ingredient.name)
                                 }
                                 Text("גרם", color = Muted, fontSize = 12.sp)
                             }
@@ -305,21 +307,13 @@ private fun DuckDoughApp() {
 }
 
 @Composable
-private fun QuantityInput(id: String, value: String, change: (String) -> Unit, focused: (Boolean) -> Unit, modifier: Modifier = Modifier, integer: Boolean = false, readOnly: Boolean = false) {
+private fun QuantityInput(id: String, value: String, change: (String) -> Unit, focused: (Boolean) -> Unit, modifier: Modifier = Modifier, integer: Boolean = false, readOnly: Boolean = false, ingredientName: String = id) {
     val focus = LocalFocusManager.current
     val accessibleLabel = when (id) {
         "count" -> "מספר פיצות"
         "weight" -> "משקל כדור בגרמים"
         "diameter" -> "קוטר הפיצה בסנטימטרים"
-        else -> "כמות " + when (id) {
-            "flour" -> "קמח"
-            "water" -> "מים"
-            "salt" -> "מלח"
-            "yeast" -> "שמרים יבשים"
-            "sugar" -> "סוכר"
-            "oil" -> "שמן זית"
-            else -> id
-        } + " בגרמים"
+        else -> "כמות $ingredientName בגרמים"
     }
     BasicTextField(value, change, modifier = modifier.heightIn(min = 44.dp).wrapContentHeight(Alignment.CenterVertically)
         .onFocusChanged { focused(it.isFocused) }.testTag("amount_$id").semantics { contentDescription = accessibleLabel },

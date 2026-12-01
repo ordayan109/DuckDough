@@ -6,18 +6,26 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 
 object AppRecipes {
-    private fun ingredients(glutenFree: Boolean) = listOf(
-        Ingredient("flour", if (glutenFree) "קמח ללא גלוטן" else "קמח לחם", 100.0,
-            if (glutenFree) "תערובת ייעודית לפיצה ללא גלוטן" else "קמח חזק, 12–14% חלבון"),
-        Ingredient("water", "מים", if (glutenFree) 80.0 else 62.0, "קרים, מתחת לכ־16°C"),
+    const val REGULAR_RISE_NOTE = "התפחה של 8 שעות ב־19°C"
+
+    val primary = DoughRecipe("regular", "רגיל", listOf(
+        Ingredient("flour", "קמח לחם", 100.0, "קמח חזק, 12–14% חלבון"),
+        Ingredient("water", "מים", 60.0),
+        Ingredient("yeast", "שמרים טריים", 0.5, REGULAR_RISE_NOTE),
+        Ingredient("salt", "מלח", 3.0, "3% ממשקל הקמח")
+    ))
+    val glutenFree = DoughRecipe("gluten_free", "ללא גלוטן", listOf(
+        Ingredient("flour", "קמח ללא גלוטן", 100.0, "תערובת ייעודית לפיצה ללא גלוטן"),
+        Ingredient("water", "מים", 80.0, "קרים, מתחת לכ־16°C"),
         Ingredient("yeast", "שמרים יבשים", 0.4, "שמרים יבשים פעילים · 0.4%"),
         Ingredient("salt", "מלח", 2.5, "2.5% ממשקל הקמח"),
         Ingredient("sugar", "סוכר", 2.0, "2% ממשקל הקמח"),
         Ingredient("oil", "שמן זית", 3.3, "3.3% ממשקל הקמח")
-    )
-    val primary = DoughRecipe("regular", "רגיל", ingredients(false))
-    val glutenFree = DoughRecipe("gluten_free", "ללא גלוטן", ingredients(true))
+    ))
     val all = listOf(primary, glutenFree)
+
+    fun defaultBatch(recipe: DoughRecipe, pizzas: Int = 4): DoughBatch =
+        DoughMath.forPizzas(recipe, pizzas, if (recipe.id == primary.id) 290.0 else 250.0)
 }
 
 enum class Thickness(val label: String, val factor: Double) {
@@ -26,7 +34,8 @@ enum class Thickness(val label: String, val factor: Double) {
 
 /**
  * Independently implemented numerical model of the public Dough Guy calculator,
- * inspected 2026-11-22. Preserve its ingredient amounts and display rounding.
+ * inspected 2026-11-22. Scale flour by area and thickness and apply the
+ * selected recipe with the reference rounding rules.
  * Derive actual total/ball weights from those ingredients instead of its
  * inconsistent, separate dough-ball conversion constant.
  */
